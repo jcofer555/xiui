@@ -33,6 +33,125 @@ local function GetHorizonMobDataPath()
     return path .. '/submodules/mobdb_horizon/mobdb/data/';
 end
 
+-- HorizonXI aggro data (aggro_horizon.lua, built from the HorizonXI wiki
+-- bestiary). MobDB marks some mobs aggressive that are not on HorizonXI (for
+-- example Coralline Uragnite in Bibiki Bay), so the wiki decides aggro and
+-- detection wherever it has an answer. See the header of aggro_horizon.lua for
+-- the format.
+local horizonAggro = nil;
+
+local function LoadHorizonAggro()
+    if horizonAggro ~= nil then
+        return horizonAggro;
+    end
+    horizonAggro = {};
+    local path = string.gsub(addon.path, '\\\\', '\\') .. '/modules/mobinfo/aggro_horizon.lua';
+    local chunk = loadfile(path);
+    if chunk ~= nil then
+        local ok, t = pcall(chunk);
+        if ok and type(t) == 'table' then
+            horizonAggro = t;
+        end
+    end
+    return horizonAggro;
+end
+
+-- True when a wiki zone name is this zone or one of its areas
+-- ("Bibiki Bay - Purgonorgo Isle" belongs to "Bibiki Bay").
+local function ZoneMatches(wikiZone, zoneName)
+    if zoneName == nil or zoneName == '' then
+        return false;
+    end
+    return wikiZone == zoneName or wikiZone:sub(1, #zoneName + 3) == zoneName .. ' - ';
+end
+
+-- Look up the wiki entry for a mob.
+-- @return flags string (this zone's row first, else any row that has flags),
+--         or '' when the wiki lists the mob but left every Notes cell blank,
+--         or nil when the wiki doesn't list it. Second value: wiki says NM.
+local function GetHorizonAggroFlags(name, zoneName)
+    local data = LoadHorizonAggro();
+    if name == nil then
+        return nil, false;
+    end
+    local key = string.lower(name):gsub('^%s+', ''):gsub('%s+$', '');
+    local rows = data[key];
+    if rows == nil then
+        return nil, false;
+    end
+    -- This zone's rows; when the wiki has more than one (day/night or level
+    -- variants), an aggressive row wins so the icon errs on the safe side.
+    local zoneFlags = nil;
+    for _, r in ipairs(rows) do
+        if r[4] ~= '' and ZoneMatches(r[1], zoneName) then
+            if zoneFlags == nil or (r[4]:find('a', 1, true) and not zoneFlags:find('a', 1, true)) then
+                zoneFlags = r[4];
+            end
+        end
+    end
+    if zoneFlags ~= nil then
+        return zoneFlags, rows.nm == true;
+    end
+    for _, r in ipairs(rows) do
+        if r[4] ~= '' then
+            return r[4], rows.nm == true;
+        end
+    end
+    return '', rows.nm == true;
+end
+
+local function HasFlag(flags, f)
+    return flags:find(f, 1, true) ~= nil;
+end
+
+-- Copy a MobDB entry with aggro and detection corrected from the wiki:
+--  * wiki has flags: they decide Aggro, and (unless the row is only A or NA)
+--    Link, Sight, Sound, True Sight, Magic, Scent/low HP and JA.
+--  * wiki lists a normal mob but left its Notes blank everywhere: it is shown
+--    as passive unless MobDB says it aggros by magic, low HP, blood or JA.
+--  * wiki doesn't list it, or it's a blank NM: MobDB data is kept as is.
+local function ApplyHorizonAggro(entry, zoneName)
+    if type(entry) ~= 'table' or entry.Name == nil then
+        return entry;
+    end
+    local flags, isNM = GetHorizonAggroFlags(entry.Name, zoneName);
+    if flags == nil or (flags == '' and (isNM or entry.Notorious)) then
+        return entry;
+    end
+    local fixed = {};
+    for k, v in pairs(entry) do
+        fixed[k] = v;
+    end
+    if flags == '' then
+        fixed.Aggro = (entry.Aggro and (entry.Magic or entry.Scent or entry.Blood or entry.JA)) and true or false;
+        return fixed;
+    end
+    fixed.Aggro = HasFlag(flags, 'a') and not HasFlag(flags, 'n');
+    -- Rows that only say A or NA don't tell us how it detects or links.
+    if not flags:find('[lshtumcpj]') then
+        return fixed;
+    end
+    fixed.Link = HasFlag(flags, 'l');
+    fixed.Sight = HasFlag(flags, 's');
+    fixed.Sound = HasFlag(flags, 'h') or HasFlag(flags, 'u');
+    fixed.TrueSight = HasFlag(flags, 't');
+    fixed.Magic = HasFlag(flags, 'm');
+    fixed.Scent = HasFlag(flags, 'c') or HasFlag(flags, 'p');
+    fixed.JA = HasFlag(flags, 'j');
+    return fixed;
+end
+
+local function ApplyHorizonAggroToTable(tbl, zoneName)
+    if type(tbl) ~= 'table' then
+        return tbl;
+    end
+    local out = {};
+    for k, v in pairs(tbl) do
+        out[k] = ApplyHorizonAggro(v, zoneName);
+    end
+    return out;
+end
+
 --[[
     Load mob data for a specific zone
     @param zoneId: The zone ID to load data for
@@ -88,12 +207,17 @@ mobdata.LoadZone = function(zoneId)
         return false;
     end
 
-    -- Store the data
+    -- Store the data, with aggro corrected from the HorizonXI wiki data
+    local zoneName = nil;
+    local resMgr = AshitaCore:GetResourceManager();
+    if resMgr ~= nil then
+        zoneName = resMgr:GetString('zones.names', zoneId);
+    end
     if result and result.Names then
-        zoneData.Names = result.Names;
+        zoneData.Names = ApplyHorizonAggroToTable(result.Names, zoneName);
     end
     if result and result.Indices then
-        zoneData.Indices = result.Indices;
+        zoneData.Indices = ApplyHorizonAggroToTable(result.Indices, zoneName);
     end
 
     return zoneData.Names ~= nil and next(zoneData.Names) ~= nil;
