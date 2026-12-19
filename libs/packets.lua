@@ -79,7 +79,11 @@ function M.GetIndexFromId(id)
         end
     end
 
-    entityIndexCache[id] = 0;
+    -- Don't remember a miss for mobs: they can act before their entity has loaded, and a
+    -- cached miss would hide them until the next zone
+    if (bit.band(id, 0x1000000) == 0) then
+        entityIndexCache[id] = 0;
+    end
     return 0;
 end
 

@@ -153,6 +153,142 @@ local function GetIsValidMob(mobIdx, cachedEntityMgr)
 	return true;
 end
 
+-- ===== Enemy detection =====
+-- The client only draws a limited number of entities at once, so a nearby mob can be
+-- undrawn for a while and the render flag alone can't decide who is listed. A mob counts
+-- as present while it is drawn or while the server is still sending updates for it.
+local SCAN_INTERVAL = 0.25;       -- Seconds between entity scans
+local PRESENCE_TIMEOUT = 10;      -- Seconds an undrawn mob stays listed without any update
+local OTHER_TARGET_TIMEOUT = 15;  -- Seconds to trust that a mob is fighting someone else
+local AGGRO_GUESS_RANGE_SQ = 30 * 30;
+local STATUS_ENGAGED = 1;
+local UPDATE_FLAG_DESPAWN = 0x20;
+
+local lastPacketTime = {};   -- [mobIndex] = os.clock() of its last update or action
+local otherTargetTime = {};  -- [mobIndex] = os.clock() it last acted on a player outside our party
+local guessedAggro = {};     -- [mobIndex] = true, listed only because it looks like it is chasing us
+local lastScanTime = 0;
+
+local function IsMobPresent(mobIdx, entityMgr, now)
+	if (entityMgr == nil or entityMgr:GetRawEntity(mobIdx) == nil) then
+		return false;
+	end
+	if (GetIsValidMob(mobIdx, entityMgr)) then
+		return true;
+	end
+	local lastPacket = lastPacketTime[mobIdx];
+	return lastPacket ~= nil and (now - lastPacket) <= PRESENCE_TIMEOUT;
+end
+
+local function IsClaimedByParty(claimStatus)
+	if (claimStatus == nil or claimStatus == 0) then
+		return false;
+	end
+	-- The low 16 bits are what the name color uses, so check both forms
+	return IsPartyMemberByServerId(claimStatus) or IsPartyMemberByServerId(bit.band(claimStatus, 0xFFFF));
+end
+
+-- Positions of visible players, and every player's pet (a charmed mob must not count as an enemy)
+local function CollectPlayers(entityMgr)
+	local players, pets = {}, {};
+	for i = 0x400, 0x6FF do
+		if (entityMgr:GetRawEntity(i) ~= nil) then
+			local petIdx = entityMgr:GetPetTargetIndex(i);
+			if (petIdx ~= nil and petIdx ~= 0) then
+				pets[petIdx] = true;
+			end
+			if (GetIsValidMob(i, entityMgr)) then
+				players[#players + 1] = {
+					x = entityMgr:GetLocalPositionX(i),
+					y = entityMgr:GetLocalPositionY(i),
+					z = entityMgr:GetLocalPositionZ(i),
+					isParty = IsPartyMemberByIndex(i),
+				};
+			end
+		end
+	end
+	return players, pets;
+end
+
+-- The server doesn't say who an unclaimed mob is chasing until it acts, so assume it is
+-- after the closest player.
+local function IsNearestPlayerInParty(mobIdx, entityMgr, players)
+	local x = entityMgr:GetLocalPositionX(mobIdx);
+	local y = entityMgr:GetLocalPositionY(mobIdx);
+	local z = entityMgr:GetLocalPositionZ(mobIdx);
+	local bestDistSq = AGGRO_GUESS_RANGE_SQ;
+	local isParty = false;
+	for _, player in ipairs(players) do
+		local dx, dy, dz = player.x - x, player.y - y, player.z - z;
+		local distSq = dx * dx + dy * dy + dz * dz;
+		if (distSq < bestDistSq) then
+			bestDistSq = distSq;
+			isParty = player.isParty;
+		end
+	end
+	return isParty;
+end
+
+-- Reads claims and engaged mobs straight from the entity list, so a mob still gets listed
+-- when its claim or aggro packet came before it was loaded or before we were in range.
+local function ScanEntities(entityMgr, now)
+	-- Party members can finish loading after the packet that announced them
+	MarkPartyCacheDirty();
+
+	for k in pairs(allClaimedTargets) do
+		if (not IsMobPresent(k, entityMgr, now) or entityMgr:GetHPPercent(k) <= 0) then
+			allClaimedTargets[k] = nil;
+			guessedAggro[k] = nil;
+		end
+	end
+
+	local players, pets;  -- Only collected when a candidate needs them
+	local function CheckMob(i, allowGuess)
+		if (entityMgr:GetRawEntity(i) == nil or bit.band(entityMgr:GetSpawnFlags(i), 0x10) == 0) then
+			return;
+		end
+
+		local claimStatus = entityMgr:GetClaimStatus(i);
+		local claimed = IsClaimedByParty(claimStatus);
+		local engaged = allowGuess and claimStatus == 0 and entityMgr:GetStatus(i) == STATUS_ENGAGED;
+		local listed = false;
+		if ((claimed or engaged) and entityMgr:GetHPPercent(i) > 0 and IsMobPresent(i, entityMgr, now)) then
+			if (players == nil) then
+				players, pets = CollectPlayers(entityMgr);
+			end
+			if (not pets[i]) then
+				if (claimed) then
+					allClaimedTargets[i] = 1;
+					guessedAggro[i] = nil;
+					return;
+				end
+				local otherTime = otherTargetTime[i];
+				listed = (otherTime == nil or (now - otherTime) > OTHER_TARGET_TIMEOUT)
+					and IsNearestPlayerInParty(i, entityMgr, players);
+			end
+		end
+
+		if (listed) then
+			if (allClaimedTargets[i] == nil) then
+				allClaimedTargets[i] = 1;
+				guessedAggro[i] = true;
+			end
+		elseif (guessedAggro[i]) then
+			-- A guess only stays while it still holds
+			allClaimedTargets[i] = nil;
+			guessedAggro[i] = nil;
+		end
+	end
+
+	for i = 1, 0x3FF do
+		CheckMob(i, true);
+	end
+	-- Dynamic entities share this range with pets, so only trust a claim here
+	for i = 0x700, 0x8FF do
+		CheckMob(i, false);
+	end
+end
+
 -- Note: GetPartyMemberIds removed - now using IsPartyMemberByServerId from helpers.lua
 -- which uses cached party data for O(1) lookups instead of rebuilding a table each call
 
@@ -248,6 +384,12 @@ enemylist.DrawWindow = function(settings)
 		local isPreviewMode = showConfig[1] and gConfig.enemyListPreview;
 		local enemySource = isPreviewMode and previewEnemies or allClaimedTargets;
 
+		local now = os.clock();
+		if (not isPreviewMode and entityMgr ~= nil and (now - lastScanTime) >= SCAN_INTERVAL) then
+			lastScanTime = now;
+			ScanEntities(entityMgr, now);
+		end
+
 		for k,v in pairs(enemySource) do
 			local ent;
 			local isValid;
@@ -258,7 +400,7 @@ enemylist.DrawWindow = function(settings)
 			else
 				-- Normal mode: get real entity and validate
 				ent = GetEntity(k);
-				isValid = v ~= nil and ent ~= nil and GetIsValidMob(k, entityMgr) and ent.HPPercent > 0 and ent.Name ~= nil;
+				isValid = v ~= nil and ent ~= nil and IsMobPresent(k, entityMgr, now) and ent.HPPercent > 0 and ent.Name ~= nil;
 			end
 			if isValid then
 				-- Check if we need to start a new column
@@ -638,11 +780,6 @@ enemylist.DrawWindow = function(settings)
 				if (numTargets >= maxTotalEntries) then
 					break;
 				end
-			else
-				-- Only remove invalid entries in normal mode (not preview mode)
-				if not isPreviewMode then
-					allClaimedTargets[k] = nil;
-				end
 			end
 		end
 
@@ -667,16 +804,27 @@ end
 
 -- If a mob performs an action on us or a party member add it to the list
 enemylist.HandleActionPacket = function(e)
-	if (e == nil) then
+	if (e == nil or e.UserIndex == nil or e.UserIndex == 0) then
 		return;
 	end
-	if (GetIsMobByIndex(e.UserIndex) and GetIsValidMob(e.UserIndex)) then
+	if (GetIsMobByIndex(e.UserIndex)) then
+		local now = os.clock();
+		lastPacketTime[e.UserIndex] = now;
+		local hitOtherPlayer = false;
 		-- Use cached party lookup (O(1)) instead of rebuilding party list each packet
-		for i = 0, #e.Targets do
-			if (e.Targets[i] ~= nil and IsPartyMemberByServerId(e.Targets[i].Id)) then
+		for i = 1, #e.Targets do
+			local targetId = e.Targets[i].Id;
+			if (IsPartyMemberByServerId(targetId)) then
 				allClaimedTargets[e.UserIndex] = 1;
-				break;  -- Found a party member target, no need to check more
+				guessedAggro[e.UserIndex] = nil;
+				otherTargetTime[e.UserIndex] = nil;
+				return;  -- Found a party member target, no need to check more
+			elseif (targetId > 0 and targetId < 0x1000000) then
+				hitOtherPlayer = true;
 			end
+		end
+		if (hitOtherPlayer) then
+			otherTargetTime[e.UserIndex] = now;
 		end
 	end
 end
@@ -686,17 +834,29 @@ enemylist.HandleMobUpdatePacket = function(e)
 	if (e == nil) then
 		return;
 	end
-	if (e.newClaimId ~= nil and GetIsValidMob(e.monsterIndex)) then
-		-- Use cached party lookup (O(1)) instead of rebuilding party list each packet
-		if IsPartyMemberByServerId(e.newClaimId) then
-			allClaimedTargets[e.monsterIndex] = 1;
-		end
+	local mobIdx = e.monsterIndex;
+	if (bit.band(e.updateFlags, UPDATE_FLAG_DESPAWN) ~= 0) then
+		-- Dead or out of range; a returning mob is picked up again by the scan
+		lastPacketTime[mobIdx] = nil;
+		otherTargetTime[mobIdx] = nil;
+		guessedAggro[mobIdx] = nil;
+		allClaimedTargets[mobIdx] = nil;
+		return;
+	end
+	lastPacketTime[mobIdx] = os.clock();
+	-- Use cached party lookup (O(1)) instead of rebuilding party list each packet
+	if (e.newClaimId ~= nil and IsPartyMemberByServerId(e.newClaimId)) then
+		allClaimedTargets[mobIdx] = 1;
+		guessedAggro[mobIdx] = nil;
 	end
 end
 
 enemylist.HandleZonePacket = function(e)
 	-- Empty all our claimed targets on zone
 	allClaimedTargets = T{};
+	lastPacketTime = {};
+	otherTargetTime = {};
+	guessedAggro = {};
 	truncatedNameCache = {};
 	truncatedTargetNameCache = {};
 end
