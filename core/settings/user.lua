@@ -427,6 +427,9 @@ function M.createUserSettingsDefaults()
         safeShowCount = true,
         safeShowDots = true,
         safeShowPerContainer = false,
+        -- Which safes get a window when shown separately
+        safeShowContainer1 = true,
+        safeShowContainer2 = true,
         safeShowLabels = true,
         safeTextUseThresholdColor = false,
 
@@ -452,6 +455,15 @@ function M.createUserSettingsDefaults()
         wardrobeShowCount = true,
         wardrobeShowDots = true,
         wardrobeShowPerContainer = false,
+        -- Which wardrobes get a window when shown separately
+        wardrobeShowContainer1 = true,
+        wardrobeShowContainer2 = true,
+        wardrobeShowContainer3 = true,
+        wardrobeShowContainer4 = true,
+        wardrobeShowContainer5 = true,
+        wardrobeShowContainer6 = true,
+        wardrobeShowContainer7 = true,
+        wardrobeShowContainer8 = true,
         wardrobeShowLabels = true,
         wardrobeTextUseThresholdColor = false,
 

@@ -875,4 +875,15 @@ debuffHandler.GetActiveDebuffs = function(serverId)
     return reusableDebuffIds, reusableDebuffTimes, reusableDebuffUncertain;
 end
 
+-- Spell duration row (Horizon overrides applied). Used by petbuffhandler.
+debuffHandler.GetSpellData = function(spellId)
+    return SPELL_DURATIONS[PacketParamId(spellId)];
+end
+
+-- Longest a status is expected to last when its source is unknown.
+debuffHandler.GetFallbackDuration = function(buffId)
+    local aeData = ADDITIONAL_EFFECT_DURATIONS[buffId];
+    return aeData and aeData.duration or UnknownStatusDuration(buffId);
+end
+
 return debuffHandler;

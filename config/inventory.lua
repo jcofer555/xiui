@@ -40,7 +40,8 @@ local TABS = {
       columnCountKey = 'safeTrackerColumnCount', rowCountKey = 'safeTrackerRowCount',
       scaleKey = 'safeTrackerScale', fontSizeKey = 'safeTrackerFontSize',
       colorKey = 'safeTracker', threshold1Key = 'safeTrackerColorThreshold1', threshold2Key = 'safeTrackerColorThreshold2',
-      hasMultipleContainers = true, containerLabel = 'Show Safe 1 & 2 Separately' },
+      hasMultipleContainers = true, containerLabel = 'Show Safe 1 & 2 Separately',
+      containerVisiblePrefix = 'safeShowContainer', containerCount = 2, containerName = 'Safe' },
     { id = 5, name = 'Storage', configKey = 'showStorageTracker', showCountKey = 'storageShowCount',
       showDotsKey = 'storageShowDots', showLabelsKey = 'storageShowLabels',
       textUseThresholdColorKey = 'storageTextUseThresholdColor',
@@ -54,7 +55,8 @@ local TABS = {
       columnCountKey = 'wardrobeTrackerColumnCount', rowCountKey = 'wardrobeTrackerRowCount',
       scaleKey = 'wardrobeTrackerScale', fontSizeKey = 'wardrobeTrackerFontSize',
       colorKey = 'wardrobeTracker', threshold1Key = 'wardrobeTrackerColorThreshold1', threshold2Key = 'wardrobeTrackerColorThreshold2',
-      hasMultipleContainers = true, containerLabel = 'Show Each Wardrobe Separately' },
+      hasMultipleContainers = true, containerLabel = 'Show Each Wardrobe Separately',
+      containerVisiblePrefix = 'wardrobeShowContainer', containerCount = 8, containerName = 'Wardrobe' },
 };
 
 -- Helper function to draw a single tab button
@@ -85,6 +87,14 @@ local function DrawTrackerSettings(tab)
         if tab.hasMultipleContainers and tab.showPerContainerKey then
             components.DrawCheckbox(tab.containerLabel, tab.showPerContainerKey);
             imgui.ShowHelp('Show each container separately instead of combined totals');
+
+            if gConfig[tab.showPerContainerKey] and tab.containerVisiblePrefix then
+                imgui.Indent(20);
+                for i = 1, tab.containerCount do
+                    components.DrawCheckbox(tab.containerName .. ' ' .. i, tab.containerVisiblePrefix .. i);
+                end
+                imgui.Unindent(20);
+            end
         end
 
         -- Show labels option for all trackers

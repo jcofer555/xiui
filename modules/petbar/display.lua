@@ -925,13 +925,16 @@ function display.DrawWindow(settings)
 
             -- Draw status icons on the same row as MP/TP text (left side)
             if showStatusIcons then
-                local effectIds, effectTimes = data.GetPetStatusEffects();
-                -- When settings open with preview, show 2 dummy icons if none (so user can see layout)
+                local effectIds, effectTimes, effectUncertain = data.GetPetStatusEffects();
+                -- When settings open with preview, show dummy icons if none (so user can see layout)
                 if showConfig and showConfig[1] and gConfig.petBarPreview and (not effectIds or #effectIds == 0) then
-                    effectIds = { 56, 92 };   -- Berserk, Evasion Boost (common pet buffs)
-                    effectTimes = { 45, nil };
+                    effectIds = { 3, 56, 92 };   -- Poison, Berserk, Evasion Boost
+                    effectTimes = { nil, 45, nil };
                 end
                 if effectIds and #effectIds > 0 then
+                    -- Ailments first, so a row full of buffs can't push them off the end
+                    effectIds, effectTimes = statusIcons.ReorderDebuffsFirst(effectIds, buffTable, effectTimes);
+
                     -- Clamp so 0/invalid from saved config doesn't hide icons (default 16)
                     local statusIconSize = math.max(8, tonumber(gConfig.petBarStatusIconSize) or 16) * gs;
 
@@ -948,7 +951,8 @@ function display.DrawWindow(settings)
                         effectTimes,
                         nil,    -- settings (use defaults)
                         statusHandler,
-                        buffTable
+                        buffTable,
+                        effectUncertain
                     );
 
                     -- Set cursor to fixed position after icons (icon + timer height)

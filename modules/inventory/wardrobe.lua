@@ -28,6 +28,7 @@ return BaseTracker.Create({
         CONTAINER_WARDROBE8,
     },
     containerLabels = { 'W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8' },
+    containerVisiblePrefix = 'wardrobeShowContainer',
     configPrefix = 'wardrobeTracker',
     colorKey = 'wardrobeTracker',
 });

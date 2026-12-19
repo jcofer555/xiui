@@ -1064,7 +1064,7 @@ local function DrawPetBarSettingsContent()
     imgui.ShowHelp('Show buff/debuff status icons on your pet.');
 
     components.DrawCheckbox('Show Status Icons', 'petBarShowStatusIcons');
-    imgui.ShowHelp('Display status effect icons (buffs/debuffs) on your pet.');
+    imgui.ShowHelp('Display buffs and status ailments (poison, paralyze, slow, etc.) on your pet.\nA ? marks an ailment guessed from a hit that can cause it, since the game does not say whether it was resisted.\nThe ? can be turned off with Uncertain Debuff Marker in the Target Bar settings.');
 
     if gConfig.petBarShowStatusIcons ~= false then
         if gConfig.petBarStatusIconSize == nil or type(gConfig.petBarStatusIconSize) ~= 'number' or gConfig.petBarStatusIconSize < 8 then

@@ -13,6 +13,7 @@ return BaseTracker.Create({
     windowName = 'SafeTracker',
     containers = { CONTAINER_SAFE, CONTAINER_SAFE2 },
     containerLabels = { 'S1', 'S2' },
+    containerVisiblePrefix = 'safeShowContainer',
     configPrefix = 'safeTracker',
     colorKey = 'safeTracker',
 });

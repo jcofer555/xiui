@@ -220,7 +220,8 @@ local function DrawSingleContainerWindow(windowName, usedSlots, maxSlots, settin
 end
 
 -- Create a new tracker instance
--- config: { windowName, containers (array of container IDs), configPrefix, colorKey, containerNames (optional) }
+-- config: { windowName, containers (array of container IDs), configPrefix, colorKey, containerLabels (optional),
+--           containerVisiblePrefix (optional, gConfig key prefix for per-container visibility) }
 function BaseTracker.Create(config)
     local tracker = {};
 
@@ -269,10 +270,11 @@ function BaseTracker.Create(config)
         local fontSize = settings.font_settings.font_height;
         imtext.SetConfigFromSettings(settings.font_settings);
 
-        -- Per-container mode: each unlocked container gets its own window
+        -- Per-container mode: each unlocked container the user left enabled gets its own window
         if showPerContainer and #config.containers > 1 then
             for i, container in ipairs(containers) do
-                if container.unlocked then
+                local visibleKey = config.containerVisiblePrefix and (config.containerVisiblePrefix .. i);
+                if container.unlocked and not (visibleKey and gConfig[visibleKey] == false) then
                     local windowName = config.windowName .. '_' .. i;
                     local label = (showLabels and config.containerLabels) and config.containerLabels[i] or nil;
                     DrawSingleContainerWindow(
