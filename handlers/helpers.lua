@@ -137,6 +137,7 @@ end
 MarkPartyCacheDirty = partyLib.MarkPartyCacheDirty;
 IsMemberOfParty = partyLib.IsMemberOfParty;
 IsPartyMemberByServerId = partyLib.IsPartyMemberByServerId;
+IsPartyMemberByIndex = partyLib.IsPartyMemberByIndex;
 
 -- Target Utilities (from target.lua)
 GetStPartyIndex = targetLib.GetStPartyIndex;
