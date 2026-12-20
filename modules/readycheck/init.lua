@@ -6,6 +6,7 @@
 *   /readycheck              - Sends a ready check to party chat.
 *   /readycheck sound <file> - Sets the sound file.
 *   /readycheck volume <number>   - Sets the sound volume (0-150).
+*   /readycheck debug        - Toggles printing chat lines during a check.
 *
 * Assets (sound/) live in modules/readycheck/ inside the XIUI folder.
 ]]--
@@ -80,13 +81,19 @@ local function collect_party_members()
 end
 
 local function strip_color_codes(text)
-    return (text:gsub('\x1E.', ''):gsub('\x1F.', ''))
+    -- \x1E/\x1F are FFXI color codes, \x7F is a two-byte line marker. Any other
+    -- control byte (\x07 line breaks, \r, \n, ...) is dropped too, so it can't
+    -- hide a short reply like "/" from the matchers below.
+    return (text:gsub('\x1E.', ''):gsub('\x1F.', ''):gsub('\x7F.', ''):gsub('[%z\1-\8\11-\31]', ''))
 end
+
+-- Timestamp prefixes added by chat addons: [12:34], [12:34:56], [12:34:56 PM]
+local TIMESTAMP_PATTERN = '^%s*%[%d%d?:%d%d[:%d%s%aAPMapm]*%]%s*'
 
 local function parse_sender(text)
     local clean = strip_color_codes(text)
     clean = clean:gsub('^%s*|%d+|%s*', '')
-    clean = clean:gsub('^%s*%[%d%d:%d%d:?%d?%d?%]%s*', '')
+    clean = clean:gsub(TIMESTAMP_PATTERN, '')
 
     local sender, body = clean:match('^<([%a][%w_%-]+)>%s*(.+)$')
     if sender then return sender, body end
@@ -102,13 +109,30 @@ end
 
 local function clean_message(text)
     local s = strip_color_codes(text):lower()
-    return s:gsub('^%s*|%d+|%s*', ''):gsub('^%s*%[%d%d:%d%d:?%d?%d?%]%s*', '')
+    return (s:gsub('^%s*|%d+|%s*', ''):gsub(TIMESTAMP_PATTERN, ''))
 end
 
 local function is_exact_response(text, word)
     local _, body = parse_sender(strip_color_codes(text))
     local normalized = (body or strip_color_codes(text)):match('^%s*(.-)%s*$')
     return normalized:lower() == word:lower()
+end
+
+-- True when the chat line is a bare "/" (or "\\") reply: either the whole
+-- line, or the text after the sender tag "(Name)", "<Name>" or "Name :".
+local function is_slash_reply(text)
+    if is_exact_response(text, '/') or is_exact_response(text, '\\') then
+        return true
+    end
+    local line = clean_message(text):match('^%s*(.-)%s*$')
+    return line:match('^[/\\]$') ~= nil
+        or line:match('[%(<][%a][%w_%-]*[%)>]%s*[/\\]$') ~= nil
+end
+
+local function escape_for_print(text)
+    return (text:gsub('[%z\1-\31\127-\255]', function(c)
+        return ('\\x%02X'):format(c:byte())
+    end))
 end
 
 local function update_member_status(name, status)
@@ -328,6 +352,7 @@ end
 --@cmd /readycheck : Send a ready check to your party
 --@cmd /readycheck sound <file> : Set the ready check sound file
 --@cmd /readycheck volume <0-150> : Set the ready check sound volume
+--@cmd /readycheck debug : Print incoming chat lines while a ready check runs
 function M.HandleCommand(e)
     local args = e.command:args()
     if #args == 0 or args[1] ~= '/readycheck' then return false end
@@ -335,6 +360,12 @@ function M.HandleCommand(e)
     if gConfig.showReadyCheck == false then
         print('[XIUI] Ready Check module is disabled. Enable it in the XIUI config menu.');
         return true;
+    end
+
+    if #args >= 2 and args[2]:lower() == 'debug' then
+        state.debug = not state.debug
+        print('[XIUI] Ready Check debug ' .. (state.debug and 'on: chat lines are printed while a check runs.' or 'off.'))
+        return true
     end
 
     if #args >= 2 and args[2]:lower() == 'volume' then
@@ -396,8 +427,12 @@ function M.HandleTextIn(e)
     -- from any chat mode (party, say, linkshell, ...). Only party members are
     -- updated, so a "/" from someone outside the party is ignored. It is left
     -- visible in chat.
-    local is_slash   = state.checker_open[1] and not is_marker
-                       and (is_exact_response(raw, '/') or is_exact_response(raw, '\\'))
+    local is_slash   = state.checker_open[1] and not is_marker and is_slash_reply(raw)
+
+    if state.debug and state.checker_open[1] then
+        print(('[XIUI] Ready Check debug: mode=%d slash=%s text=%s'):format(
+            mode, tostring(is_slash), escape_for_print(raw)))
+    end
 
     local is_manual_yes = is_slash
     local is_manual_no  = false
@@ -450,6 +485,10 @@ function M.HandleTextIn(e)
         end
         if sender then
             update_member_status(sender, (is_yes or is_manual_yes) and 'ready' or 'not_ready')
+        end
+        if state.debug then
+            print(('[XIUI] Ready Check debug: reply from %s -> %s'):format(
+                tostring(sender), (is_yes or is_manual_yes) and 'ready' or 'not ready'))
         end
     end
 end
