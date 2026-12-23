@@ -9,6 +9,7 @@ local persistedWindow = require('libs.persisted_window');
 local statusHandler = require('handlers.statushandler');
 local imgui = require("imgui");
 local ffi = require("ffi");
+local winsnapSentAt = -1; -- last time the config window was reported to the shared 'winsnap' store
 
 -- Import modules (each has DrawSettings + DrawColorSettings)
 local globalModule = require('config.global');
@@ -862,6 +863,25 @@ config.DrawWindow = function(us)
         imgui.SetNextWindowPos(persistedWindow.RECOVER_ORIGIN, ImGuiCond_Always);
     end
     local configVisible = imgui.Begin("XIUI Config - v" .. addon.version, showConfig, bit.bor(ImGuiWindowFlags_NoSavedSettings, ImGuiWindowFlags_NoDocking));
+    -- Reports the config window so other addons' Show / Hide buttons can follow it
+    -- (same shared 'winsnap' store and format the winsnap.lua addons use: "x,y,w,h,os.clock()").
+    pcall(function ()
+        local now = os.clock();
+        if (now - winsnapSentAt) < 0.25 then return; end
+        winsnapSentAt = now;
+        local x, y = imgui.GetWindowPos();
+        local w, h = imgui.GetWindowSize();
+        x, y, w, h = tonumber(x), tonumber(y), tonumber(w), tonumber(h);
+        if x == nil or y == nil or w == nil or h == nil then return; end
+        local cfg = AshitaCore:GetConfigurationManager();
+        cfg:SetValue('winsnap', 'rects', 'xiui:config', ('%d,%d,%d,%d,%.3f'):format(
+            math.floor(x + 0.5), math.floor(y + 0.5), math.floor(w + 0.5), math.floor(h + 0.5), now));
+        local list = cfg:GetString('winsnap', 'index', 'names') or '';
+        if not list:find('|xiui:config|', 1, true) then
+            if list == '' then list = '|'; end
+            cfg:SetValue('winsnap', 'index', 'names', list .. 'xiui:config|');
+        end
+    end);
     pendingRecoverPosition = false;
     if configVisible then
         local windowWidth = imgui.GetContentRegionAvail();
