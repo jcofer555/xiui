@@ -115,7 +115,8 @@ function M.GetEntityNameColorRGBA(targetEntity, targetIndex, colorConfig, partyL
             color = colorLib.ARGBToRGBA(colorConfig.mobUnclaimedTextColor);
         else
             color = colorLib.ARGBToRGBA(colorConfig.mobOtherClaimedTextColor);
-            if (partyLib.IsPartyMemberByServerId(claimId)) then
+            -- Character ids above 65535 do not fit in the low 16 bits, so check the full id too
+            if (partyLib.IsPartyMemberByServerId(claimStatus) or partyLib.IsPartyMemberByServerId(claimId)) then
                 color = colorLib.ARGBToRGBA(colorConfig.mobPartyClaimedTextColor);
             end
         end
