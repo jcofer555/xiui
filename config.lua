@@ -9,7 +9,6 @@ local persistedWindow = require('libs.persisted_window');
 local statusHandler = require('handlers.statushandler');
 local imgui = require("imgui");
 local ffi = require("ffi");
-local winsnapSentAt = -1; -- last time the config window was reported to the shared 'winsnap' store
 
 -- Import modules (each has DrawSettings + DrawColorSettings)
 local globalModule = require('config.global');
@@ -867,8 +866,10 @@ config.DrawWindow = function(us)
     -- (same shared 'winsnap' store and format the winsnap.lua addons use: "x,y,w,h,os.clock()").
     pcall(function ()
         local now = os.clock();
-        if (now - winsnapSentAt) < 0.25 then return; end
-        winsnapSentAt = now;
+        -- Last report time lives on the global showConfig table: a file-level local here
+        -- would be one upvalue too many for this function (LuaJIT allows 60).
+        if (now - (showConfig.__snapAt or -1)) < 0.25 then return; end
+        showConfig.__snapAt = now;
         local x, y = imgui.GetWindowPos();
         local w, h = imgui.GetWindowSize();
         x, y, w, h = tonumber(x), tonumber(y), tonumber(w), tonumber(h);
