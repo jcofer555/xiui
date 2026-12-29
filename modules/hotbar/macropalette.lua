@@ -444,6 +444,7 @@ local customIconCategory = 'all';  -- 'all' or a folder name
 -- Custom icon cache
 local customIconsCache = nil;  -- All custom icons
 local customIconsByCategoryCache = {};  -- Pre-filtered by category
+local customCategoryIconCache = {};  -- Category filter icons
 local customIconsCacheKey = nil;
 
 -- Custom icons directory path
@@ -1085,9 +1086,6 @@ local function CreateCustomFolder(folderName)
     
     return true;
 end
-
--- Cache for category filter icons
-local customCategoryIconCache = {};
 
 -- Track which categories are empty (for showing letter instead of icon)
 local function IsCategoryEmpty(category)

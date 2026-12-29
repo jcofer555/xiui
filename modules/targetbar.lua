@@ -545,7 +545,7 @@ targetbar.DrawWindow = function(settings)
 		local castBarDrawn = false;
 		if (gConfig.showTargetBarCastBar and not HzLimitedMode) then
 			local drawCast, progress, castOverlay, castDisplayText;
-			if (inConfigMode and enemyCasts.GetCast(targetEntity.ServerId) == nil) then
+			if (showConfig[1] and enemyCasts.GetCast(targetEntity.ServerId) == nil) then
 				-- Demo cast that loops every 5s for config preview.
 				drawCast, progress, castDisplayText = true, (os.clock() % 5.0) / 5.0, "Fire III (Demo)";
 			else

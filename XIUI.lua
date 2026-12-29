@@ -149,7 +149,7 @@ function _check_hot_reload()
     result:close();
 
     if needsReload then
-        AshitaCore:GetChatManager():QueueCommand(-1, '/addon reload xiui', channelCommand);
+        AshitaCore:GetChatManager():QueueCommand(-1, '/addon reload xiui');
     end
 end
 -- ==================
@@ -703,6 +703,13 @@ function ChangeProfile(name)
     -- Always save current profile before switching (positions, etc.)
     profileManager.SaveProfileSettings(config.currentProfile, gConfig);
 
+    -- Load the target first: an unreadable profile must not replace the live settings
+    local newConfig = profileManager.GetProfileSettings(name);
+    if (newConfig == nil) then
+        print(chat.header(addon.name):append(chat.message('Could not read profile: ')):append(chat.error(name)));
+        return false;
+    end
+
     config.currentProfile = name;
     bInternalSave = true;
     settings.save(); -- Save character preference
@@ -713,7 +720,7 @@ function ChangeProfile(name)
 
     uiModules.HideAll();
 
-    gConfig = profileManager.GetProfileSettings(name);
+    gConfig = newConfig;
     DeepMergeWithDefaults(gConfig, defaultUserSettings);  -- Fill missing settings from defaults
     gConfig.appliedPositions = {}; -- Ensure we re-apply positions for the new profile
 
@@ -782,6 +789,9 @@ function ResetSettings()
     -- active draw list. See ai/lessons.md.
     SaveSettingsOnly();
     DeferredUpdateVisuals();
+
+    -- gConfig was replaced: rebind the hotbar or the bars keep the old binds
+    hotbar.HandleProfileChange();
 end
 
 uiRecovery.Configure({
@@ -1719,7 +1729,12 @@ ashita.events.register('command', 'command_cb', function (e)
             -- /xiui profile "name" (switch to profile)
             -- This catches anything else as a profile name
             if (command_args[3] ~= nil) then
-                local profileName = command_args[3];
+                -- Match the stored name whatever case was typed, so the current
+                -- profile keeps a name that next/previous can find.
+                local profileName = table.concat(command_args, ' ', 3);
+                for _, name in ipairs(GetProfileNames()) do
+                    if name:lower() == profileName then profileName = name; break; end
+                end
                 if (ChangeProfile(profileName)) then
                      print(chat.header(addon.name):append(chat.message('Switched to profile: ')):append(chat.success(profileName)));
                 else

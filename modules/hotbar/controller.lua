@@ -68,25 +68,6 @@ local function SetDebugEnabled(enabled, verbose)
     end
 end
 
---- Set macro block debug mode for controller
---- @param enabled boolean
-local function SetMacroBlockDebugEnabled(enabled)
-    DEBUG_MACROBLOCK = enabled;
-    -- Only print state summary if controller is already initialized
-    if enabled and state and state.initialized then
-        print(string.format('[Controller MacroBlock] Current state: blockingEnabled=%s, activeCombo=%s, L2=%s, R2=%s',
-            tostring(blockingEnabled),
-            tostring(state.activeCombo),
-            tostring(state.leftTriggerHeld),
-            tostring(state.rightTriggerHeld)));
-        print(string.format('[Controller MacroBlock] Device: %s (XInput=%s, DirectInput=%s)',
-            state.deviceName or 'not set',
-            tostring(state.device and state.device.XInput),
-            tostring(state.device and state.device.DirectInput)));
-    end
-    -- No message if not initialized - it will show state when controller events occur
-end
-
 local function DebugLog(msg)
     if DEBUG_ENABLED then
         print('[Crossbar Controller] ' .. msg);
@@ -186,6 +167,25 @@ local state = {
 
 -- Track whether game macro blocking is enabled
 local blockingEnabled = true;
+
+--- Set macro block debug mode for controller
+--- @param enabled boolean
+local function SetMacroBlockDebugEnabled(enabled)
+    DEBUG_MACROBLOCK = enabled;
+    -- Only print state summary if controller is already initialized
+    if enabled and state.initialized then
+        print(string.format('[Controller MacroBlock] Current state: blockingEnabled=%s, activeCombo=%s, L2=%s, R2=%s',
+            tostring(blockingEnabled),
+            tostring(state.activeCombo),
+            tostring(state.leftTriggerHeld),
+            tostring(state.rightTriggerHeld)));
+        print(string.format('[Controller MacroBlock] Device: %s (XInput=%s, DirectInput=%s)',
+            state.deviceName or 'not set',
+            tostring(state.device and state.device.XInput),
+            tostring(state.device and state.device.DirectInput)));
+    end
+    -- No message if not initialized - it will show state when controller events occur
+end
 
 -- Initialize the controller module
 function Controller.Initialize(settings)

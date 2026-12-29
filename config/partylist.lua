@@ -73,11 +73,7 @@ local function DrawPartyTabContent(party, partyName)
     end
 
     -- Layout Selector
-    components.DrawPartyComboBoxIndexed(party, 'Layout', 'layout', layoutItems, function()
-        if partyList ~= nil then
-            partyList.UpdateVisuals(gAdjustedSettings.partyListSettings);
-        end
-    end);
+    components.DrawPartyComboBoxIndexed(party, 'Layout', 'layout', layoutItems, DeferredUpdateVisuals);
 
     if components.CollapsingSection('Display Options##party' .. partyName) then
         components.DrawPartyCheckbox(party, 'Show TP', 'showTP');

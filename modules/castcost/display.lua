@@ -27,6 +27,9 @@ local function getRefHeight(fontSettings)
     return rh;
 end
 
+-- Last window position written to settings
+local lastSavedPosX, lastSavedPosY = nil, nil;
+
 -- Window state for bottom alignment
 local windowState = {
     x = nil,
@@ -197,7 +200,7 @@ function M.Render(itemInfo, itemType, settings, colors)
     -- Set up ImGui window
     imgui.SetNextWindowSize({ -1, -1 }, ImGuiCond_Always);
 
-    ApplyWindowPosition('CastCost');
+    local positionJustApplied = ApplyWindowPosition('CastCost');
 
     local windowFlags = bit.bor(
         ImGuiWindowFlags_NoDecoration,

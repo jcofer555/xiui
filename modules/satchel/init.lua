@@ -1333,6 +1333,15 @@ local function handle_double_click_transfer(slot)
     end
 end
 
+local function tab_is_available(container_id, available_tabs)
+    for _, tab_id in ipairs(available_tabs) do
+        if tab_id == container_id then
+            return true
+        end
+    end
+    return false
+end
+
 local function resolve_default_active_tab(display_tabs)
     if tab_is_available(INVENTORY_CONTAINER, display_tabs) then
         return INVENTORY_CONTAINER
@@ -1927,15 +1936,6 @@ local function build_display_tabs(stats)
         end
     end
     return display_tabs
-end
-
-local function tab_is_available(container_id, available_tabs)
-    for _, tab_id in ipairs(available_tabs) do
-        if tab_id == container_id then
-            return true
-        end
-    end
-    return false
 end
 
 local PICKER_MIN_VISIBLE_ROWS = 8

@@ -622,7 +622,7 @@ local function DrawBarWindow(barIndex, settings, drawContext)
         end
 
         -- Draw slots based on layout (rows x columns)
-        slotCount = layout.slots;
+        local slotCount = layout.slots;
         local slotIndex = 1;
 
         local animOpacity = GetPaletteAnimationOpacity(barIndex);

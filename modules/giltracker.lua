@@ -6,6 +6,9 @@ local ffi = require("ffi");
 local defaultPositions = require('libs.defaultpositions');
 local TextureManager = require('libs.texturemanager');
 
+-- Last window position written to settings
+local lastSavedPosX, lastSavedPosY = nil, nil;
+
 -- Gil texture (loaded via TextureManager)
 local gilTexture;
 

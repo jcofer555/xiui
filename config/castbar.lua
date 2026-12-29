@@ -46,12 +46,6 @@ function M.DrawSettings()
         if gConfig.castBarFastCastEnabled then
             imgui.Spacing();
             -- Special fast cast sliders
-            local castBarFCRDMSJ = { gConfig.castBarFastCastRDMSJ };
-            if (imgui.SliderFloat('Fast Cast - RDM SubJob', castBarFCRDMSJ, 0.00, 1.00, '%.2f')) then
-                gConfig.castBarFastCastRDMSJ = castBarFCRDMSJ[1];
-            end
-            if (imgui.IsItemDeactivatedAfterEdit()) then SaveSettingsOnly(); end
-
             local castBarFCWHMCureSpeed = { gConfig.castBarFastCastWHMCureSpeed };
             if (imgui.SliderFloat('WHM Cure Speed', castBarFCWHMCureSpeed, 0.00, 1.00, '%.2f')) then
                 gConfig.castBarFastCastWHMCureSpeed = castBarFCWHMCureSpeed[1];
@@ -67,8 +61,11 @@ function M.DrawSettings()
             imgui.Spacing();
             imgui.Text('Per-Job Fast Cast:');
             -- Job-specific fast cast sliders (using helper function)
+            -- RDM main and sub use the trait tier for their level (libs/fastcast.lua)
             for i = 1, jobs.STANDARD_MAX do
-                DrawFastCastSlider(jobs[i], i);
+                if jobs[i] ~= 'RDM' then
+                    DrawFastCastSlider(jobs[i], i);
+                end
             end
         end
     end

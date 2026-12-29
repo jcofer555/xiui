@@ -438,9 +438,10 @@ function M.HandleTextIn(e)
     local is_manual_no  = false
     if not is_marker and not is_slash and PARTY_MODES[mode] and state.checker_open[1] then
         local normalized = clean_message(raw):match('^%s*(.-)%s*$')
-        if normalized:match('yes%s*$') or normalized:match('^yes%s*$') then
+        -- %f[%a]: whole word only, so a name or word ending in "no" is not a No
+        if normalized:match('%f[%a]yes%s*$') or normalized:match('^yes%s*$') then
             is_manual_yes = true
-        elseif normalized:match('no%s*$') or normalized:match('^no%s*$') then
+        elseif normalized:match('%f[%a]no%s*$') or normalized:match('^no%s*$') then
             is_manual_no = true
         elseif normalized:match('[/\\]%s*$') then
             is_manual_yes = true

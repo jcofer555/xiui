@@ -1107,7 +1107,7 @@ function display.DrawMember(memIdx, settings, isLastVisibleMember)
     end
 
     -- Add a click target over party member entry if in zone and enabled
-    if (memInfo.inzone and not isPreviewMode and not showConfig[1] and gConfig.enablePartyListClickTarget) then
+    if (memInfo.inzone and not showConfig[1] and gConfig.enablePartyListClickTarget) then
         --Save off current cursor position
         local currentCursorPositionX, currentCursorPositionY = imgui.GetCursorScreenPos();
         

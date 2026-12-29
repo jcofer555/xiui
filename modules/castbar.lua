@@ -55,7 +55,8 @@ castbar.DrawWindow = function(settings)
 
 	-- Use shared fast cast calculation
 	local player = GetPlayerSafe();
-	if player ~= nil then
+	-- Fast Cast only shortens spells, not item use
+	if player ~= nil and castbar.currentItemId == nil then
 		local fastCast = CalculateFastCast(
 			player:GetMainJob(),
 			player:GetSubJob(),

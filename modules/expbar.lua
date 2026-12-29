@@ -8,11 +8,17 @@ local defaultPositions = require('libs.defaultpositions');
 
 -- Thank you @onimitch for the help with tons of the EXPbar module!
 
+-- Position save/restore state
+local hasAppliedSavedPosition = false;
+local forcePositionReset = false;
+
+-- Current / maximum. Real values are read in Initialize and from packets.
 local expbar = {
-    limitPoints = {},
-    meritPoints = {},
-    capacityPoints = {},
-    jobPoints = {},
+    limitPoints = { 0, 10000 },
+    meritPoints = { 0, 0 },
+    capacityPoints = { 0, 30000 },
+    jobPoints = { 0, 500 },
+    mastery = { 0, 0 },
 };
 
 -- Helper functions to generate text strings (eliminates duplication)
@@ -178,12 +184,9 @@ expbar.DrawWindow = function(settings)
         imgui.SetNextWindowPos({defX, defY}, ImGuiCond_Always);
         forcePositionReset = false;
         hasAppliedSavedPosition = true;
-        lastSavedPosX, lastSavedPosY = defX, defY;
     elseif not hasAppliedSavedPosition and gConfig.expBarWindowPosX ~= nil then
         imgui.SetNextWindowPos({gConfig.expBarWindowPosX, gConfig.expBarWindowPosY}, ImGuiCond_Once);
         hasAppliedSavedPosition = true;
-        lastSavedPosX = gConfig.expBarWindowPosX;
-        lastSavedPosY = gConfig.expBarWindowPosY;
     end
     local windowFlags = GetBaseWindowFlags(gConfig.lockPositions);
     ApplyWindowPosition('ExpBar');
@@ -353,7 +356,8 @@ expbar.HandlePacket = function(e)
     -- Kill Message
     if e.id == 0x02D then
         local pId = struct.unpack('I', e.data_modified, 0x04 + 1);
-        if pId == GetPlayerEntity().ServerId then
+        local playerEntity = GetPlayerEntity();
+        if playerEntity ~= nil and pId == playerEntity.ServerId then
             local val = struct.unpack('I', e.data_modified, 0x10 + 1);
             -- local val2 = struct.unpack('I', e.data_modified, 0x14 + 1);
             local msgId = struct.unpack('H', e.data_modified, 0x18 + 1) % 1024;

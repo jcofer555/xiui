@@ -466,7 +466,6 @@ local function DrawRecastFull(drawList, x, y, timerInfo, colorConfig, fullSettin
             decorate = showBookends,
             absolutePosition = {barStartX, barY},
             drawList = drawList,
-            fillDirection = pbFill,
         }
     )
 
@@ -804,7 +803,6 @@ function display.DrawWindow(settings)
             local barsStartX, barsStartY = imgui.GetCursorScreenPos();
             local mpBarX, mpBarY = barsStartX, barsStartY;
             local tpBarX = barsStartX;
-            local textRowY = barsStartY;
 
             -- Row 2: HP Bar (full width) with interpolation
             if showHP then

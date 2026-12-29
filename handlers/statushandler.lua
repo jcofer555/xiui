@@ -139,11 +139,9 @@ statusHandler.clear_cache = function()
     -- TextureManager.clearCategory('status_icons') can be called if needed
 end;
 
--- Clear status icon cache on zone change to prevent unbounded accumulation
--- Preserves job icons since those are reused across zones
--- Preserves buff/debuff background icons as they're constant
+-- Called on zone change. Icons are cached by TextureManager, so nothing to do;
+-- kept for its caller in XIUI.lua.
 statusHandler.clear_zone_cache = function()
-    icon_cache = T{};
 end;
 
 -- return a table of status ids for a party member based on server id.

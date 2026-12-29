@@ -1631,6 +1631,9 @@ local function create_item_logic(ctx)
             or line:match('[%?％]%s*[%+%-]?%d+')
     end
 
+    -- Declared up front: used before it is defined below.
+    local fix_known_element_placeholders
+
     local function maybe_fix_element_placeholders(line)
         if should_fix_element_placeholders(line) then
             return fix_known_element_placeholders(line)
@@ -1638,7 +1641,7 @@ local function create_item_logic(ctx)
         return line
     end
 
-    local function fix_known_element_placeholders(text)
+    fix_known_element_placeholders = function(text)
         if type(text) ~= 'string' or text == '' then
             return text
         end
@@ -1813,6 +1816,9 @@ local function create_item_logic(ctx)
         imgui.TextColored(color, escape_imgui_format(text))
     end
 
+    -- Declared up front: used before it is defined below.
+    local render_colored_description_text
+
     local function render_description_line_tokens(tokens, as_words)
         local gray = { 0.88, 0.88, 0.88, 1.0 }
 
@@ -1914,7 +1920,7 @@ local function create_item_logic(ctx)
         return false
     end
 
-    local function render_colored_description_text(text, color)
+    render_colored_description_text = function(text, color)
         if type(text) ~= 'string' or text == '' then
             return
         end

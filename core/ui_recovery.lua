@@ -85,7 +85,7 @@ local MODULE_REGISTRY = {
     {
         key = 'hotbar',
         aliases = { 'hotbar' },
-        keys = { 'Hotbar1', 'Hotbar2', 'Hotbar3', 'Hotbar4', 'Hotbar5', 'Hotbar6', 'Crossbar' },
+        keys = { 'Hotbar1', 'Hotbar2', 'Hotbar3', 'Hotbar4', 'Hotbar5', 'Hotbar6', 'Crossbar', 'MagicBurst' },
     },
     {
         key = 'readyCheck',
